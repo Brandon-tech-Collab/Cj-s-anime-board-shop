@@ -7,12 +7,13 @@ import {
 } from "react";
 import {
   DEFAULT_BUILD,
-  DECK_PRICE,
-  completePrice,
+  configuredPrice,
   findDeck,
   findPart,
   type Build,
   type BuildOptions,
+  type Mount,
+  type Wing,
 } from "@/lib/catalog";
 
 export type Line = {
@@ -24,6 +25,8 @@ export type Line = {
   trucks: string;
   wheels: string;
   grip: string;
+  mount: Mount;
+  wing: Wing;
   qty: number;
 };
 
@@ -47,7 +50,14 @@ type Bag = {
   reservation: Reservation | null;
   count: number;
   subtotal: number;
-  addDeck: (deckId: string, size: string, build: Build, options: BuildOptions) => void;
+  addDeck: (
+    deckId: string,
+    size: string,
+    build: Build,
+    options: BuildOptions,
+    mount: Mount,
+    wing: Wing,
+  ) => void;
   addPart: (partId: string) => void;
   changeQty: (key: string, delta: number) => void;
   reserve: (name: string, email: string) => boolean;
@@ -63,9 +73,25 @@ function empty(): State {
   return { lines: [], claimed: {}, reservation: null, hydrated: false };
 }
 
-function deckKey(deckId: string, size: string, build: Build, options: BuildOptions) {
-  if (build === "deck") return `${deckId}|${size}|deck`;
-  return `${deckId}|${size}|complete|${options.trucks}|${options.wheels}|${options.grip}`;
+function deckKey(
+  deckId: string,
+  size: string,
+  build: Build,
+  options: BuildOptions,
+  mount: Mount,
+  wing: Wing,
+) {
+  const setup = `${mount}|${wing}`;
+  if (build === "deck") return `${deckId}|${size}|deck|${setup}`;
+  return `${deckId}|${size}|complete|${options.trucks}|${options.wheels}|${options.grip}|${setup}`;
+}
+
+function asMount(value: unknown): Mount {
+  return value === "single" ? "single" : "outside";
+}
+
+function asWing(value: unknown): Wing {
+  return value === "missing" ? "missing" : "full";
 }
 
 function normalize(value: unknown): Line | null {
@@ -84,6 +110,8 @@ function normalize(value: unknown): Line | null {
       trucks: "",
       wheels: "",
       grip: "",
+      mount: "outside",
+      wing: "full",
       qty,
     };
   }
@@ -109,8 +137,10 @@ function normalize(value: unknown): Line | null {
       ? raw.grip
       : DEFAULT_BUILD.grip;
   const options = { trucks, wheels, grip };
+  const mount = asMount(raw.mount);
+  const wing = asWing(raw.wing);
   return {
-    key: deckKey(deckId, raw.size, build, options),
+    key: deckKey(deckId, raw.size, build, options, mount, wing),
     kind: "deck",
     ref: deckId,
     size: raw.size,
@@ -118,6 +148,8 @@ function normalize(value: unknown): Line | null {
     trucks: build === "complete" ? trucks : "",
     wheels: build === "complete" ? wheels : "",
     grip: build === "complete" ? grip : "",
+    mount,
+    wing,
     qty,
   };
 }
@@ -146,9 +178,14 @@ function readPersisted(raw: string | null): Persisted | null {
 export function unitPrice(line: Line) {
   if (line.kind === "part") return findPart(line.ref)?.price ?? 0;
   if (line.build === "complete") {
-    return completePrice({ trucks: line.trucks, wheels: line.wheels, grip: line.grip });
+    return configuredPrice(
+      "complete",
+      { trucks: line.trucks, wheels: line.wheels, grip: line.grip },
+      line.mount,
+      line.wing,
+    );
   }
-  return DECK_PRICE;
+  return configuredPrice("deck", DEFAULT_BUILD, line.mount, line.wing);
 }
 
 function stockFor(id: string) {
@@ -191,11 +228,18 @@ export function BagProvider({ children }: { children: ReactNode }) {
     return Math.max(0, stockFor(id) - held(state, id));
   }
 
-  function addDeck(deckId: string, size: string, build: Build, options: BuildOptions) {
+  function addDeck(
+    deckId: string,
+    size: string,
+    build: Build,
+    options: BuildOptions,
+    mount: Mount,
+    wing: Wing,
+  ) {
     setState((current) => {
       if (!findDeck(deckId) || held(current, deckId) >= stockFor(deckId)) return current;
       const chosen = build === "complete" ? options : DEFAULT_BUILD;
-      const key = deckKey(deckId, size, build, chosen);
+      const key = deckKey(deckId, size, build, chosen, mount, wing);
       const existing = current.lines.find((line) => line.key === key);
       const next: Line = {
         key,
@@ -206,6 +250,8 @@ export function BagProvider({ children }: { children: ReactNode }) {
         trucks: build === "complete" ? chosen.trucks : "",
         wheels: build === "complete" ? chosen.wheels : "",
         grip: build === "complete" ? chosen.grip : "",
+        mount,
+        wing,
         qty: 1,
       };
       const lines = existing
@@ -237,6 +283,8 @@ export function BagProvider({ children }: { children: ReactNode }) {
               trucks: "",
               wheels: "",
               grip: "",
+              mount: "outside" as const,
+              wing: "full" as const,
               qty: 1,
             },
           ];

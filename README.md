@@ -15,8 +15,9 @@ A street label. Anime here is a way of drawing — ink, a title card, a foil ser
 | AS-03 | Shrine | Rain, lanterns, a mask that watches the gate. | 48 |
 | AS-04 | Volt | Cable hair. A visor full of sparks. | 48 |
 | AS-05 | Yurei | There, then not. | 48 |
+| AS-06 | Ura | The back room. One wing left open. | 48 |
 
-Deck **$78**. Complete **$168** — black trucks, 53mm 99a, grip, bearings and hardware. Dark chrome, 54mm, and vermillion grip move the price. Loose parts sit under the drop.
+Deck **$78**. Complete **$168** — black trucks, 53mm 99a, grip, bearings and hardware. Dark chrome, 54mm, and vermillion grip move the price. A single wheel set is $16 less. A missing wing, JP's cut from the back room, is $6. Loose parts sit under the drop.
 
 7-ply maple. Widths 8.0, 8.25, 8.5. Water-based ink. No restock.
 

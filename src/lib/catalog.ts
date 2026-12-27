@@ -1,4 +1,6 @@
 export type Build = "deck" | "complete";
+export type Mount = "outside" | "single";
+export type Wing = "full" | "missing";
 
 export const DECK_PRICE = 78;
 export const COMPLETE_PRICE = 168;
@@ -18,6 +20,8 @@ export type Deck = {
   process: string;
   image: string;
   alt: string;
+  shipMount?: Mount;
+  shipWing?: Wing;
 };
 
 export const decks: Deck[] = [
@@ -100,6 +104,24 @@ export const decks: Deck[] = [
     process: "Ghosted cream ink. Foil serial on the tail.",
     image: "",
     alt: "Geometric skate deck, a pale figure edge and a single vermillion thread",
+  },
+  {
+    id: "ura",
+    code: "AS-06",
+    name: "Ura",
+    episode: "Episode 06",
+    width: "8.25",
+    stock: 8,
+    edition: 48,
+    logline: "The back room. One wing left open.",
+    story:
+      "No face on this file. One side of the board stops short, and the wheels are a single set. Episode 06 is the shape left when the cut was finished in the back room.",
+    file: "Ura is the reverse of the sheet. The graphic ends where the wing was. The gap is the cut, not a misprint. One set of wheels. The foil serial is still on the tail, and the run still closes at forty-eight.",
+    process: "Wing left open — JP's cut from the back room.",
+    image: "",
+    alt: "Geometric skate deck with one wing cut away, a single wheel set, and a foil mark on the tail",
+    shipMount: "single",
+    shipWing: "missing",
   },
 ];
 
@@ -226,10 +248,24 @@ export function completePrice(options: BuildOptions) {
   return DECK_PRICE + trucks + wheels + grip + kit;
 }
 
-export function buildSummary(size: string, build: Build, options: BuildOptions) {
-  if (build === "deck") return `${size}" · Deck only`;
+export function configuredPrice(build: Build, options: BuildOptions, mount: Mount, wing: Wing) {
+  const base = build === "complete" ? completePrice(options) : DECK_PRICE;
+  const mountDelta = mount === "single" ? -16 : 0;
+  const wingDelta = wing === "missing" ? 6 : 0;
+  return base + mountDelta + wingDelta;
+}
+
+export function buildSummary(
+  size: string,
+  build: Build,
+  options: BuildOptions,
+  mount: Mount = "outside",
+  wing: Wing = "full",
+) {
+  const setup = `${mount === "single" ? "Single set" : "Outside mount"} · ${wing === "missing" ? "Missing wing" : "Full wing"}`;
+  if (build === "deck") return `${size}" · Deck only · ${setup}`;
   const trucks = findPart(options.trucks)?.short ?? "Trucks";
   const wheels = findPart(options.wheels)?.short ?? "Wheels";
   const grip = findPart(options.grip)?.short ?? "Grip";
-  return `${size}" · ${trucks} · ${wheels} · ${grip}`;
+  return `${size}" · ${trucks} · ${wheels} · ${grip} · ${setup}`;
 }

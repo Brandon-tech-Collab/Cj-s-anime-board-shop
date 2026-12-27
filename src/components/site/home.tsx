@@ -6,7 +6,7 @@ import {
   DEFAULT_BUILD,
   SIZES,
   buildSummary,
-  completePrice,
+  configuredPrice,
   decks,
   findDeck,
   findPart,
@@ -15,8 +15,10 @@ import {
   type Build,
   type BuildOptions,
   type Deck,
+  type Mount,
   type Part,
   type Swatch,
+  type Wing,
 } from "@/lib/catalog";
 import { useBag, type Line } from "@/components/site/bag";
 
@@ -70,6 +72,8 @@ export function HomePage() {
   const [size, setSize] = useState<string>("8.25");
   const [build, setBuild] = useState<Build>("deck");
   const [options, setOptions] = useState<BuildOptions>(DEFAULT_BUILD);
+  const [mount, setMount] = useState<Mount>("outside");
+  const [wing, setWing] = useState<Wing>("full");
 
   useEffect(() => {
     document.body.style.overflow = overlay ? "hidden" : "";
@@ -93,13 +97,14 @@ export function HomePage() {
     setSize(deck.width);
     setBuild("deck");
     setOptions(DEFAULT_BUILD);
+    setMount(deck.shipMount ?? "outside");
+    setWing(deck.shipWing ?? "full");
     setOverlay({ type: "deck", id });
   }
 
   const active = overlay?.type === "deck" ? findDeck(overlay.id) : undefined;
   const activePart = overlay?.type === "part" ? findPart(overlay.id) : undefined;
-  const live =
-    build === "complete" ? completePrice(options) : DECK_PRICE;
+  const live = configuredPrice(build, options, mount, wing);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-bg text-fg">
@@ -155,7 +160,7 @@ export function HomePage() {
             A series.
           </h1>
           <p className="rise rise-3 mt-6 max-w-xl text-lg text-muted">
-            Original characters, printed on numbered maple. Five episodes.
+            Original characters, printed on numbered maple. Six episodes.
             Forty-eight decks each. When a file sells through, it does not come back.
           </p>
           <div className="rise rise-3 mt-8 flex flex-col gap-3 sm:flex-row">
@@ -221,7 +226,7 @@ export function HomePage() {
           <div className="flex items-end justify-between gap-4">
             <div>
               <p className="font-display text-xs tracking-widest text-accent uppercase">01 / The drop</p>
-              <h2 className="mt-3 font-display text-3xl tracking-tight sm:text-4xl">Five episodes. One cut.</h2>
+              <h2 className="mt-3 font-display text-3xl tracking-tight sm:text-4xl">Six episodes. One cut.</h2>
             </div>
             <p className="hidden text-sm text-muted sm:block">Deck {money(DECK_PRICE)} · Complete {money(COMPLETE_PRICE)}</p>
           </div>
@@ -245,6 +250,12 @@ export function HomePage() {
                   <p className="mt-1 text-sm text-muted">
                     {deck.code} · {deck.episode}
                   </p>
+                  {(deck.shipMount || deck.shipWing) && (
+                    <p className="mt-1 text-sm text-muted">
+                      {deck.shipMount === "single" ? "Single set" : "Outside mount"}
+                      {deck.shipWing === "missing" ? " · Missing wing" : ""}
+                    </p>
+                  )}
                   <p className="mt-2 text-sm tabular-nums">
                     {left === 0 ? "Episode closed" : `${left} of ${deck.edition} left`}
                   </p>
@@ -278,7 +289,7 @@ export function HomePage() {
                   Every deck is one episode of Season Zero. The graphic is original. The run is forty-eight. A foil serial sits on the tail. When the number is gone, the file is retired.
                 </p>
                 <p>
-                  Deck only, or a complete built from the loose parts: trucks, wheels, grip, bearings. Same art either way.
+                  Deck only, or a complete built from the loose parts: trucks, wheels, grip, bearings. Same art either way. Wheels hang outside the trucks, or the board ships with a single set. A few files leave one wing open — JP's cut from the back room, not a short sheet.
                 </p>
               </div>
             </div>
@@ -357,14 +368,18 @@ export function HomePage() {
           size={size}
           build={build}
           options={options}
+          mount={mount}
+          wing={wing}
           price={live}
           onSize={setSize}
           onBuild={setBuild}
           onOptions={setOptions}
+          onMount={setMount}
+          onWing={setWing}
           onClose={() => setOverlay(null)}
           onHold={() => {
             if (bag.leftOf(active.id) <= 0) return;
-            bag.addDeck(active.id, size, build, options);
+            bag.addDeck(active.id, size, build, options, mount, wing);
             setOverlay({ type: "bag" });
           }}
         />
@@ -390,10 +405,14 @@ function DeckSheet({
   size,
   build,
   options,
+  mount,
+  wing,
   price,
   onSize,
   onBuild,
   onOptions,
+  onMount,
+  onWing,
   onClose,
   onHold,
 }: {
@@ -401,10 +420,14 @@ function DeckSheet({
   size: string;
   build: Build;
   options: BuildOptions;
+  mount: Mount;
+  wing: Wing;
   price: number;
   onSize: (size: string) => void;
   onBuild: (build: Build) => void;
   onOptions: (options: BuildOptions) => void;
+  onMount: (mount: Mount) => void;
+  onWing: (wing: Wing) => void;
   onClose: () => void;
   onHold: () => void;
 }) {
@@ -534,9 +557,70 @@ function DeckSheet({
                 <p className="text-sm text-muted">Bearings and hardware stay in the complete.</p>
               </div>
             )}
+            <div>
+              <p className="text-sm text-muted">Wheel setup</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-pressed={mount === "outside"}
+                  onClick={() => onMount("outside")}
+                  className={
+                    mount === "outside"
+                      ? "h-11 border border-accent bg-accent text-sm text-bg"
+                      : "h-11 border border-border text-sm"
+                  }
+                >
+                  Outside
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mount === "single"}
+                  onClick={() => onMount("single")}
+                  className={
+                    mount === "single"
+                      ? "h-11 border border-accent bg-accent text-sm text-bg"
+                      : "h-11 border border-border text-sm"
+                  }
+                >
+                  Single set
+                </button>
+              </div>
+            </div>
+            <div>
+              <p className="text-sm text-muted">Wing</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-pressed={wing === "full"}
+                  onClick={() => onWing("full")}
+                  className={
+                    wing === "full"
+                      ? "h-11 border border-accent bg-accent text-sm text-bg"
+                      : "h-11 border border-border text-sm"
+                  }
+                >
+                  Full
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={wing === "missing"}
+                  onClick={() => onWing("missing")}
+                  className={
+                    wing === "missing"
+                      ? "h-11 border border-accent bg-accent text-sm text-bg"
+                      : "h-11 border border-border text-sm"
+                  }
+                >
+                  Missing wing
+                </button>
+              </div>
+              {wing === "missing" && !deck.process.includes("JP's cut") && (
+                <p className="mt-2 text-sm text-accent">Wing left open — JP's cut from the back room.</p>
+              )}
+            </div>
             <p className="text-sm">
               <span className="text-muted">Your build · </span>
-              {buildSummary(size, build, options)}
+              {buildSummary(size, build, options, mount, wing)}
             </p>
             <button
               type="button"
@@ -717,8 +801,8 @@ function lineLabel(line: Line) {
           trucks: line.trucks,
           wheels: line.wheels,
           grip: line.grip,
-        })
-      : `${line.size}" · Deck only`;
+        }, line.mount, line.wing)
+      : buildSummary(line.size, "deck", DEFAULT_BUILD, line.mount, line.wing);
   return { name: deck.name, detail };
 }
 
@@ -755,6 +839,32 @@ function DeckVisual({ deck, framed = false }: { deck: Deck; framed?: boolean }) 
             : "h-full w-full object-contain transition-opacity duration-200 group-hover:opacity-90"
         }
       />
+    );
+  }
+  if (deck.id === "ura") {
+    return (
+      <svg
+        viewBox="0 0 200 300"
+        role="img"
+        aria-label={deck.alt}
+        className={framed ? "sheet-photo mx-auto w-full bg-bg text-fg" : "h-full w-full bg-bg text-fg"}
+      >
+        <text x="16" y="64" fill="currentColor" fontSize="52" opacity="0.16" fontFamily="Unbounded, sans-serif">
+          06
+        </text>
+        <path
+          d="M64 48 H146 V108 L124 128 V248 L146 268 V286 H64 Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+        <path d="M146 108 L124 128" fill="none" className="stroke-accent" strokeWidth="2" />
+        <path d="M124 248 L146 268" fill="none" className="stroke-accent" strokeWidth="2" />
+        <circle cx="94" cy="188" r="8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <text x="16" y="276" fill="currentColor" fontSize="16" letterSpacing="3" fontFamily="Unbounded, sans-serif">
+          URA
+        </text>
+      </svg>
     );
   }
   return (
